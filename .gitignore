@@ -207,3 +207,9 @@ marimo/_lsp/
 __marimo__/
 
 config.json
+
+# Anexos baixados pelo Thoth/Leela
+anexos/
+
+# Coletas parciais de teste (thoth.py --dias N)
+servidor_*_ultimos_*_dias.json

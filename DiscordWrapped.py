@@ -1,15 +1,37 @@
 # Implementação do Discord Wrapped para análise de dados do servidor G.D.M.
 # Coisa que eu originalmente queria fazer utilizando um sistema MySQL, aproveitei simplesmente o JSON já escrito pelo Thoth.
+# Funciona com qualquer JSON gerado pelo Thoth, não só o do G.D.M.
 # [mvfm]
 #
-# Criado : 12/11/2025  ||  Última vez Alterado : 12/11/2025
+# Criado : 12/11/2025  ||  Última vez Alterado : 11/12/2026
 
 import json
-from datetime import datetime
-from collections import defaultdict, Counter
+import calendar
+from datetime import datetime, date, timezone, timedelta
+from collections import defaultdict
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 from pathlib import Path
+from bots import ehBot
+
+# As datas do Discord vêm em UTC; convertemos para o horário de Brasília para que
+# "horários mais ativos" façam sentido. Sem o banco de fusos (pacote 'tzdata' no Windows),
+# usa UTC-3 fixo, o que só erra durante o antigo horário de verão (até 2019).
+try:
+    from zoneinfo import ZoneInfo
+    FUSO = ZoneInfo('America/Sao_Paulo')
+except Exception:
+    FUSO = timezone(timedelta(hours=-3))
+
+# Nomes dos meses em português, independente do locale do sistema.
+MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+         'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+MESES_ABREV = [m[:3] for m in MESES]
+
+def nome_mes(mes_str, com_ano=False):
+    """'2024-11' -> 'novembro' (ou 'novembro de 2024')"""
+    ano, mes = mes_str.split('-')
+    nome = MESES[int(mes) - 1]
+    return f"{nome} de {ano}" if com_ano else nome
 
 class DiscordWrapped:
     def __init__(self, arquivo_json):
@@ -25,7 +47,15 @@ class DiscordWrapped:
             'total_arquivos': 0,
             'total_mensagens': 0,
             'mensagens_por_usuario_mes': defaultdict(lambda: defaultdict(int)),
-            'canais_por_usuario': defaultdict(lambda: defaultdict(int))
+            'canais_por_usuario': defaultdict(lambda: defaultdict(int)),
+            # Estatísticas separadas por ano, para o wrapped anual não misturar anos.
+            'canais_por_ano': defaultdict(lambda: defaultdict(int)),
+            'horas_por_ano': defaultdict(lambda: defaultdict(int)),
+            'arquivos_por_ano': defaultdict(int),
+            'arquivos_por_usuario_ano': defaultdict(lambda: defaultdict(int)),
+            # Primeira e última mensagem, para calcular médias por dia corretamente.
+            'primeira_data': None,
+            'ultima_data': None
         }
         
     def processar_dados(self):
@@ -38,13 +68,24 @@ class DiscordWrapped:
             for msg in canal['mensagens']:
                 # Parse da data
                 try:
-                    data = datetime.fromisoformat(msg['data'].replace('Z', '+00:00'))
-                except:
+                    data = datetime.fromisoformat(msg['data'].replace('Z', '+00:00')).astimezone(FUSO)
+                except (ValueError, KeyError):
                     continue
-                
+
+                # Ignora bots e webhooks (ver 'bots.py').
+                if ehBot(msg):
+                    continue
+
                 usuario = msg['autor_nome']
+                ano = data.year
                 mes = data.strftime('%Y-%m')
                 hora = data.hour
+
+                dia = data.date()
+                if self.stats['primeira_data'] is None or dia < self.stats['primeira_data']:
+                    self.stats['primeira_data'] = dia
+                if self.stats['ultima_data'] is None or dia > self.stats['ultima_data']:
+                    self.stats['ultima_data'] = dia
                 
                 # Contadores gerais
                 self.stats['mensagens_por_usuario'][usuario] += 1
@@ -56,12 +97,18 @@ class DiscordWrapped:
                 # Contadores por usuário/mês
                 self.stats['mensagens_por_usuario_mes'][usuario][mes] += 1
                 self.stats['canais_por_usuario'][usuario][nome_canal] += 1
-                
+
+                # Contadores por ano
+                self.stats['canais_por_ano'][ano][nome_canal] += 1
+                self.stats['horas_por_ano'][ano][hora] += 1
+
                 # Contagem de arquivos
                 num_arquivos = len(msg.get('arquivos', []))
                 if num_arquivos > 0:
                     self.stats['arquivos_por_usuario'][usuario] += num_arquivos
                     self.stats['total_arquivos'] += num_arquivos
+                    self.stats['arquivos_por_ano'][ano] += num_arquivos
+                    self.stats['arquivos_por_usuario_ano'][ano][usuario] += num_arquivos
         
         print(f"✓ Processadas {self.stats['total_mensagens']} mensagens!")
     
@@ -83,11 +130,19 @@ class DiscordWrapped:
             return
         
         total_msgs_ano = sum(msgs_ano.values())
-        
+        canais_ano = self.stats['canais_por_ano'][ano]
+        horas_ano = self.stats['horas_por_ano'][ano]
+        arquivos_usuario_ano = self.stats['arquivos_por_usuario_ano'][ano]
+
+        # Dias do ano cobertos pelos dados (o primeiro e o último ano costumam ser parciais).
+        inicio = max(date(ano, 1, 1), self.stats['primeira_data'])
+        fim = min(date(ano, 12, 31), self.stats['ultima_data'])
+        dias = (fim - inicio).days + 1
+
         print(f"📊 ESTATÍSTICAS GERAIS")
         print(f"   Total de mensagens: {total_msgs_ano:,}")
-        print(f"   Total de arquivos compartilhados: {self.stats['total_arquivos']:,}")
-        print(f"   Média de msgs/dia: {total_msgs_ano/365:.1f}")
+        print(f"   Total de arquivos compartilhados: {self.stats['arquivos_por_ano'][ano]:,}")
+        print(f"   Média de msgs/dia: {total_msgs_ano/dias:.1f} ({dias} dias com dados)")
         
         # Top usuários do ano
         usuarios_ano = defaultdict(int)
@@ -104,28 +159,27 @@ class DiscordWrapped:
         
         # Top canais
         print(f"\n📺 TOP 5 CANAIS MAIS ATIVOS")
-        for i, (canal, count) in enumerate(sorted(self.stats['mensagens_por_canal'].items(), 
+        for i, (canal, count) in enumerate(sorted(canais_ano.items(),
                                                    key=lambda x: x[1], reverse=True)[:5], 1):
-            porcentagem = (count / self.stats['total_mensagens']) * 100
+            porcentagem = (count / total_msgs_ano) * 100
             print(f"   {i}. #{canal}: {count:,} msgs ({porcentagem:.1f}%)")
         
         # Mês mais ativo
         print(f"\n📅 MESES MAIS ATIVOS")
         meses_ordenados = sorted(msgs_ano.items(), key=lambda x: x[1], reverse=True)
         for i, (mes, count) in enumerate(meses_ordenados[:3], 1):
-            mes_nome = datetime.strptime(mes, '%Y-%m').strftime('%B')
-            print(f"   {i}. {mes_nome}: {count:,} msgs")
+            print(f"   {i}. {nome_mes(mes)}: {count:,} msgs")
         
         # Top compartilhadores de arquivos
-        if self.stats['total_arquivos'] > 0:
+        if arquivos_usuario_ano:
             print(f"\n📎 TOP 3 COMPARTILHADORES DE ARQUIVOS")
-            for i, (usuario, count) in enumerate(sorted(self.stats['arquivos_por_usuario'].items(), 
+            for i, (usuario, count) in enumerate(sorted(arquivos_usuario_ano.items(),
                                                          key=lambda x: x[1], reverse=True)[:3], 1):
                 print(f"   {i}. {usuario}: {count} arquivos")
         
         # Horários mais ativos
         print(f"\n⏰ HORÁRIOS MAIS ATIVOS")
-        top_horas = sorted(self.stats['mensagens_por_hora'].items(), 
+        top_horas = sorted(horas_ano.items(),
                           key=lambda x: x[1], reverse=True)[:3]
         for i, (hora, count) in enumerate(top_horas, 1):
             print(f"   {i}. {hora:02d}:00 - {hora+1:02d}:00: {count:,} msgs")
@@ -141,8 +195,8 @@ class DiscordWrapped:
             ano = datetime.now().year
         
         mes_str = f"{ano}-{mes:02d}"
-        mes_nome = datetime.strptime(mes_str, '%Y-%m').strftime('%B de %Y')
-        
+        mes_nome = nome_mes(mes_str, com_ano=True)
+
         print(f"\n{'='*60}")
         print(f"📅 WRAPPED DE {mes_nome.upper()} 📅".center(60))
         print(f"{'='*60}\n")
@@ -156,7 +210,7 @@ class DiscordWrapped:
         
         print(f"📊 ESTATÍSTICAS DO MÊS")
         print(f"   Total de mensagens: {msgs_mes:,}")
-        print(f"   Média de msgs/dia: {msgs_mes/30:.1f}")
+        print(f"   Média de msgs/dia: {msgs_mes/calendar.monthrange(ano, mes)[1]:.1f}")
         
         # Top usuários do mês
         usuarios_mes = {usuario: msgs[mes_str] 
@@ -217,7 +271,7 @@ class DiscordWrapped:
         # Mês mais ativo
         msgs_por_mes = self.stats['mensagens_por_usuario_mes'][usuario]
         mes_ativo = max(msgs_por_mes.items(), key=lambda x: x[1])
-        mes_nome = datetime.strptime(mes_ativo[0], '%Y-%m').strftime('%B de %Y')
+        mes_nome = nome_mes(mes_ativo[0], com_ano=True)
         print(f"\n🔥 SEU MÊS MAIS ATIVO")
         print(f"   {mes_nome}: {mes_ativo[1]:,} mensagens")
         
@@ -229,7 +283,7 @@ class DiscordWrapped:
         # Gráfico 1: Mensagens por mês
         meses = sorted(msgs_ano.keys())
         valores = [msgs_ano[m] for m in meses]
-        meses_labels = [datetime.strptime(m, '%Y-%m').strftime('%b') for m in meses]
+        meses_labels = [MESES_ABREV[int(m[5:]) - 1] for m in meses]
         
         axes[0, 0].bar(meses_labels, valores, color='#5865F2')
         axes[0, 0].set_title('Mensagens por Mês', fontsize=14, fontweight='bold')
@@ -248,18 +302,18 @@ class DiscordWrapped:
         
         # Gráfico 3: Atividade por hora
         horas = list(range(24))
-        msgs_por_hora = [self.stats['mensagens_por_hora'].get(h, 0) for h in horas]
+        msgs_por_hora = [self.stats['horas_por_ano'][ano].get(h, 0) for h in horas]
         
         axes[1, 0].plot(horas, msgs_por_hora, marker='o', linewidth=2, color='#FEE75C')
         axes[1, 0].fill_between(horas, msgs_por_hora, alpha=0.3, color='#FEE75C')
         axes[1, 0].set_title('Atividade por Horário', fontsize=14, fontweight='bold')
-        axes[1, 0].set_xlabel('Hora do Dia')
+        axes[1, 0].set_xlabel('Hora do Dia (horário de Brasília)')
         axes[1, 0].set_ylabel('Número de Mensagens')
         axes[1, 0].set_xticks(range(0, 24, 3))
         axes[1, 0].grid(True, alpha=0.3)
         
         # Gráfico 4: Top 5 canais
-        top_canais = sorted(self.stats['mensagens_por_canal'].items(), 
+        top_canais = sorted(self.stats['canais_por_ano'][ano].items(),
                            key=lambda x: x[1], reverse=True)[:5]
         nomes_canais = [f"#{c[0][:20]}" for c in top_canais]
         msgs_canais = [c[1] for c in top_canais]
@@ -280,7 +334,7 @@ class DiscordWrapped:
     def _criar_graficos_mensais(self, mes_str, usuarios_mes):
         """Cria visualizações para o wrapped mensal"""
         fig, axes = plt.subplots(1, 2, figsize=(14, 6))
-        mes_nome = datetime.strptime(mes_str, '%Y-%m').strftime('%B de %Y')
+        mes_nome = nome_mes(mes_str, com_ano=True)
         fig.suptitle(f'Wrapped de {mes_nome}', fontsize=18, fontweight='bold')
         
         # Gráfico 1: Top 10 usuários do mês

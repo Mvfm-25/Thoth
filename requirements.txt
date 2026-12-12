@@ -1,0 +1,6 @@
+discord.py>=2.3
+aiohttp
+requests
+wordcloud
+matplotlib
+tzdata; sys_platform == "win32"
