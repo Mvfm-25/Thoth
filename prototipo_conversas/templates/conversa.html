@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titulo %}#{{ c.canal }}, {{ c.inicio|dia }}{% endblock %}
+{% block conteudo %}
+{% macro vizinhas() %}
+<nav class="vizinhas">
+  {% if anterior %}<a href="{{ url_for('conversa', conversaId=anterior.id) }}">‹ {{ anterior.inicio|dia }}, {{ anterior.mensagens }} mensagens</a>{% else %}<span></span>{% endif %}
+  {% if proxima %}<a href="{{ url_for('conversa', conversaId=proxima.id) }}">{{ proxima.inicio|dia }}, {{ proxima.mensagens }} mensagens ›</a>{% endif %}
+</nav>
+{% endmacro %}
+<h1>#{{ c.canal }}</h1>
+<p class="fraco">{{ c.inicio|diaLongo }} · {{ c.inicio|hora }}{% if c.mensagens > 1 %} → {{ c.fim|hora }} · {{ duracao }}{% endif %}</p>
+{{ vizinhas() }}
+<div class="leitura">
+  <section class="transcricao">
+    {% for f in falas %}
+      {% if f.dia %}<p class="divisa dia">{{ f.dia|diaLongo }}</p>
+      {% elif f.pausa %}<p class="divisa">{{ f.pausa }} depois</p>{% endif %}
+      <div class="fala{{ ' bot' if f.bot }}">
+        <p class="quem"><b>{{ f.nome }}</b>{% if f.bot %} <span class="etiqueta">bot</span>{% endif %} <time>{{ f.data|hora }}</time></p>
+        {% for m in f.mensagens %}
+        <div class="msg" id="m{{ m.id }}" title="{{ m.data|dia }} {{ m.data|hora }}">
+          {% if m.texto %}<p>{{ m.texto|discord }}</p>{% endif %}
+          {% if m.anexos %}<div class="anexos">
+          {% for a in m.anexos %}
+            {% if not a.sha256 %}<span class="fraco">{{ a.nome }} (não foi baixado)</span>
+            {% elif a.tipo.startswith('image/') %}
+            <a href="{{ url_for('arquivo', sha=a.sha256) }}" target="_blank"><img loading="lazy" alt="{{ a.nome }}"
+              {% if a.largura and a.altura %}width="{{ a.largura }}" height="{{ a.altura }}"{% endif %}
+              src="{{ url_for('arquivo' if a.tipo == 'image/gif' else 'miniatura', sha=a.sha256) }}"></a>
+            {% elif a.tipo.startswith('video/') %}
+            <video controls preload="none" {% if a.largura and a.altura %}width="{{ a.largura }}" height="{{ a.altura }}"{% endif %}
+              poster="{{ url_for('miniatura', sha=a.sha256) }}" src="{{ url_for('arquivo', sha=a.sha256) }}"></video>
+            {% elif a.tipo.startswith('audio/') %}
+            <audio controls preload="none" src="{{ url_for('arquivo', sha=a.sha256) }}"></audio>
+            {% else %}<a class="baixar" href="{{ url_for('arquivo', sha=a.sha256) }}">{{ a.nome }} · {{ a.tamanho|tamanho }}</a>{% endif %}
+          {% endfor %}</div>{% endif %}
+          {% if not m.texto and not m.anexos %}<p class="fraco">[figurinha, embed ou aviso que o Thoth não guardou]</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+  <aside class="painel">
+    <h2>ficha</h2>
+    <p class="conta"><b>{{ c.mensagens|milhar }}</b> {{ 'mensagem' if c.mensagens == 1 else 'mensagens' }} · <b>{{ c.midias }}</b> {{ 'mídia' if c.midias == 1 else 'mídias' }}</p>
+    <h2>quem falou</h2>
+    {% for p in gente %}
+    <div class="linha-barra">
+      <a class="rot" href="{{ url_for('catalogo', pessoa=p.id) }}" title="conversas de {{ p.nome }}">{{ p.nome }}</a>
+      <span class="barra"><span class="barra-in" style="width: {{ (100 * p.n / gente[0].n)|round(1) }}%"></span></span>
+      <span class="num">{{ p.n }}</span>
+    </div>
+    {% endfor %}
+    <h2>no canal, sem pular nada</h2>
+    <p class="conta">
+      {% if blocoAntes %}<a href="{{ url_for('conversa', conversaId=blocoAntes.id) }}">‹ bloco anterior</a>{% endif %}
+      {% if blocoDepois %}<a href="{{ url_for('conversa', conversaId=blocoDepois.id) }}">bloco seguinte ›</a>{% endif %}
+    </p>
+  </aside>
+</div>
+{{ vizinhas() }}
+{% endblock %}

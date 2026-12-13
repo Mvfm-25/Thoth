@@ -1,0 +1,61 @@
+<div class="legenda" data-titulo="Arquivo">bem-vindo ao arquivo</div>
+<div class="capa">
+  <h1>~*~ ARQUIVO DO G.D.M. ~*~</h1>
+  <p class="subtitulo">{{ numeros.primeira|dia }} até {{ numeros.ultima|dia }} · escolha uma conversa à esquerda, ou comece por aqui</p>
+
+  {% if nesteDia %}
+  {# O texto sai duas vezes: andar metade da faixa deixa a emenda invisível. #}
+  {% set faixa %}{% for c in nesteDia[:8] %}★ {{ c.inicio[:4] }} · #{{ c.canal }}: {{ (c.abertura or 'só mídia')|discord|striptags|truncate(70) }}&emsp;&emsp;{% endfor %}{% endset %}
+  <div class="letreiro" aria-hidden="true"><span>{{ faixa }}{{ faixa }}</span></div>
+  {% endif %}
+  <hr class="arco">
+
+  <div class="caixas">
+    <section class="caixa larga">
+      <h2>neste dia · {{ hoje.strftime('%d/%m') }}</h2>
+      {% for c in nesteDia %}
+        {% if loop.first or c.inicio[:4] != loop.previtem.inicio[:4] %}<h3>{{ c.inicio[:4] }}</h3>{% endif %}
+        <p class="item"><a href="{{ endereco(c=c.id) }}" data-c="{{ c.id }}"><span class="mono fraco">{{ c.inicio|hora }}</span> <em>#{{ c.canal }}</em> {{ (c.abertura or 'só mídia ou links')|discord|striptags|truncate(110) }}</a> <span class="fraco">({{ c.mensagens }})</span></p>
+      {% else %}
+        <p class="fraco">Ninguém conversou num {{ hoje.strftime('%d/%m') }}. Experimente o sorteio ao lado.</p>
+      {% endfor %}
+    </section>
+
+    <section class="caixa">
+      <h2>imagem sorteada</h2>
+      {% if sorteio %}
+      <a class="sorteio" href="{{ endereco(c=sorteio.conversa_id) }}" data-c="{{ sorteio.conversa_id }}">
+        <img src="{{ url_for('miniatura', sha=sorteio.sha256) }}" alt="{{ sorteio.nome }}">
+      </a>
+      <p class="fraco">postada por {{ sorteio.autor }} em {{ sorteio.data|dia }}. Clique para abrir a conversa. Recarregue para sortear outra.</p>
+      {% endif %}
+    </section>
+
+    <section class="caixa">
+      <h2>o que está guardado</h2>
+      <p class="contador" aria-label="{{ numeros.mensagens|milhar }} mensagens">{% for d in '%07d' % numeros.mensagens %}<span>{{ d }}</span>{% endfor %}</p>
+      <p class="centro fraco">mensagens</p>
+      <table class="numeros">
+        <tr><td>conversas</td><td>{{ numeros.conversas|milhar }}</td></tr>
+        <tr><td>arquivos de mídia</td><td>{{ numeros.arquivos|milhar }}</td></tr>
+        <tr><td>última coleta</td><td>{{ numeros.ultima|dia }}</td></tr>
+      </table>
+    </section>
+
+    <section class="caixa">
+      <h2>hall da fama · as mais longas</h2>
+      <ol>
+        {% for c in maiores %}<li><a href="{{ endereco(c=c.id) }}" data-c="{{ c.id }}">#{{ c.canal }}, {{ c.inicio|dia }}</a> <span class="fraco">{{ c.mensagens|milhar }} msg</span></li>{% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <hr class="arco">
+  <p class="botoes">
+    <span class="b88"><b>THOTH</b><i>coletor</i></span>
+    <span class="b88"><b>SQLite</b><i>FTS5</i></span>
+    <span class="b88"><b>Flask</b><i>powered</i></span>
+    <span class="b88"><b>1280</b><i>×1024</i></span>
+  </p>
+  <p class="centro fraco pequeno">melhor visto em tela cheia · atalhos: <kbd>j</kbd> e <kbd>k</kbd> andam pela lista</p>
+</div>

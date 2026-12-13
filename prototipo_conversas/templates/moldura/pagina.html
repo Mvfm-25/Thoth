@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{% if c %}#{{ c.canal }}, {{ c.inicio|dia }}{% else %}Arquivo{% endif %} — G.D.M.</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon-verde.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='moldura.css') }}">
+</head>
+<body>
+<div class="moldura">
+
+  {# ------------------------------------------------------------ quadro 1: menu #}
+  <nav class="quadro menu" aria-label="Filtros">
+    <div class="legenda">G.D.M. · arquivo</div>
+    <div class="rolagem">
+      <a class="marca" href="{{ endereco(c=None) }}" data-c=""><img src="{{ url_for('static', filename='logo.png') }}" alt="G.D.M. — capa"></a>
+
+      <form method="get" action="{{ url_for('moldura') }}" class="busca">
+        {% for k in ('canal', 'ano', 'pessoa', 'c') if f[k] %}<input type="hidden" name="{{ k }}" value="{{ f[k] }}">{% endfor %}
+        <input type="search" name="busca" value="{{ f.busca }}" placeholder="buscar…" aria-label="Buscar em tudo que foi dito">
+        <button type="submit">ir</button>
+      </form>
+
+      <h2>» canais</h2>
+      <ul>
+        <li><a href="{{ endereco(canal=None) }}" class="{{ 'atual' if not f.canal }}">todos</a></li>
+        {% for k in canais %}<li><a href="{{ endereco(canal=k.id) }}" class="{{ 'atual' if k.id == f.canal }}">#{{ k.nome }}<span>{{ k.n|milhar }}</span></a></li>{% endfor %}
+      </ul>
+
+      <h2>» anos</h2>
+      <div class="anos">
+        <a href="{{ endereco(ano=None) }}" class="{{ 'atual' if not f.ano }}">todos</a>
+        {% for a in anos %}<a href="{{ endereco(ano=a.ano|int) }}" class="{{ 'atual' if a.ano == f.ano|string }}" title="{{ a.n|milhar }} conversas">{{ a.ano }}</a>{% endfor %}
+      </div>
+
+      <h2>» pessoas</h2>
+      <ul>
+        <li><a href="{{ endereco(pessoa=None) }}" class="{{ 'atual' if not f.pessoa }}">todas</a></li>
+        {% for p in pessoas %}<li><a href="{{ endereco(pessoa=p.id) }}" class="{{ 'atual' if p.id == f.pessoa }}">{{ p.nome }}<span>{{ p.n|milhar }}</span></a></li>{% endfor %}
+      </ul>
+
+      <h2>» mostrar</h2>
+      <ul>
+        <li><a href="{{ endereco(midia=not f.midia) }}">[{{ 'x' if f.midia else '&nbsp;'|safe }}] só com mídia</a></li>
+      </ul>
+
+      <p class="nota-pe">Só nesta máquina.<br>Protótipo descartável.</p>
+    </div>
+  </nav>
+
+  {# ------------------------------------------------------------ quadro 2: lista #}
+  <section class="quadro lista" aria-label="Conversas">
+    <div class="legenda">
+      {{ total|milhar }} {{ 'resultado' if f.busca else 'conversa' }}{{ 's' if total != 1 }}
+      {% if f.busca %}· «{{ f.busca }}»{% endif %}
+    </div>
+    <div class="rolagem" id="lista">
+      <div class="cabeca">
+        <a href="{{ endereco(ordem='antigas' if f.ordem == 'recentes' else 'recentes') }}">data {{ '▼' if f.ordem == 'recentes' else '▲' if f.ordem == 'antigas' }}</a>
+        <span>hora</span>
+        <a href="{{ endereco(ordem='longas') }}" class="num">msg {{ '▼' if f.ordem == 'longas' }}</a>
+        <a href="{{ endereco(midia=not f.midia) }}" class="num" title="mídias; clique para ver só as conversas com mídia">{{ '▣' if f.midia else 'mid' }}</a>
+        <span>começo da conversa</span>
+      </div>
+      {% for l in linhas %}
+      <a class="linha{{ ' atual' if l.id == f.c }}" href="{{ endereco(c=l.id) }}" data-c="{{ l.id }}">
+        <span class="mono">{{ l.inicio[8:10] }}/{{ l.inicio[5:7] }}/{{ l.inicio[2:4] }}</span>
+        <span class="mono fraco">{{ l.inicio|hora }}</span>
+        <span class="mono num">{{ l.mensagens|milhar }}</span>
+        <span class="mono num fraco">{{ l.midias or '' }}</span>
+        <span class="abre">{% if not f.canal %}<em>#{{ l.canal }}</em> {% endif %}{% if l.abertura %}{{ l.abertura|discord|striptags|truncate(120) }}{% else %}<span class="fraco">só mídia ou links</span>{% endif %}</span>
+      </a>
+      {% else %}<p class="vazio">Nada com esses filtros.</p>{% endfor %}
+      {% if paginas > 1 %}
+      <div class="paginas">
+        {% if pagina > 1 %}<a href="{{ endereco(pagina=pagina-1) }}">« anteriores</a>{% endif %}
+        <span>pág. {{ pagina }} de {{ paginas }}</span>
+        {% if pagina < paginas %}<a href="{{ endereco(pagina=pagina+1) }}">seguintes »</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ quadro 3: leitura #}
+  <main class="quadro leitura" aria-label="Leitura">
+    <div class="rolagem" id="direita">{% include painel %}</div>
+  </main>
+</div>
+
+<script>
+// Troca só o painel da direita: a lista e o menu não perdem a rolagem. Sem JavaScript, os links
+// funcionam igual, recarregando a página inteira.
+const direita = document.getElementById('direita');
+
+function marcaLinha(id) {
+  document.querySelectorAll('.linha.atual').forEach(l => l.classList.remove('atual'));
+  const linha = id && document.querySelector(`.linha[data-c="${id}"]`);
+  if (linha) { linha.classList.add('atual'); linha.scrollIntoView({block: 'nearest'}); }
+}
+
+async function abre(id, endereco, empurra) {
+  const url = new URL(endereco, location);
+  try {
+    const resposta = await fetch('{{ url_for("painel") }}' + url.search);
+    if (!resposta.ok) throw new Error(resposta.status);
+    direita.innerHTML = await resposta.text();
+  } catch (e) { location.href = url; return; }
+  direita.scrollTop = 0;
+  if (empurra) history.pushState(null, '', url);
+  const titulo = direita.querySelector('[data-titulo]');
+  document.title = (titulo ? titulo.dataset.titulo : 'Arquivo') + ' — G.D.M.';
+  marcaLinha(id);
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-c]');
+  if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  abre(a.dataset.c, a.href, true);
+});
+addEventListener('popstate', () => abre(new URL(location).searchParams.get('c'), location.href, false));
+
+// j / k andam pela lista, como num leitor de notícias.
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== 'j' && e.key !== 'k') return;
+  const linhas = [...document.querySelectorAll('.linha')];
+  const i = linhas.findIndex(l => l.classList.contains('atual'));
+  const alvo = linhas[i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)];
+  if (alvo) abre(alvo.dataset.c, alvo.href, true);
+});
+
+marcaLinha('{{ f.c or "" }}');
+</script>
+</body>
+</html>

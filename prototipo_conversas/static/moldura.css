@@ -1,0 +1,153 @@
+/* PROTÓTIPO DESCARTÁVEL. Layout «em moldura»: tela inteira, três quadros com rolagem própria.
+   Cores do tema «Fósforo» do sistemaGDM (docs/paleta.md); os verdes escuros da rampa (--p1, --p2)
+   fazem o papel das barras de título azul-marinho dos sites da época. */
+:root {
+  --p1: #134611; --p2: #3E8914; --p3: #3DA35D; --p4: #96E072; --p5: #E8FCCF;
+  --fundo: #101119; --superficie: #191c1a; --superficie-2: #212623; --borda: #2c3330; --relevo: #46524c;
+  --texto: #e4e6e4; --fraco: #8a9690; --acento: #96E072; --pico: #FFFFFF;
+  --verdana: Verdana, Geneva, Tahoma, sans-serif;
+  --mono: "Cascadia Mono", "Courier New", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--fundo); color: var(--texto); font: 13px/1.45 var(--verdana); overflow: hidden; }
+a { color: var(--acento); }
+a:visited { color: var(--p3); }
+a:hover { color: var(--pico); }
+:focus-visible { outline: 1px dotted var(--pico); outline-offset: 1px; }
+.fraco { color: var(--fraco); }
+.mono { font-family: var(--mono); }
+.centro { text-align: center; }
+.pequeno { font-size: 11px; }
+.vazio { color: var(--fraco); padding: 30px 12px; text-align: center; }
+kbd { font: 11px var(--mono); border: 1px outset var(--relevo); padding: 0 4px; background: var(--superficie-2); }
+
+/* ------------------------------------------------------------- a moldura */
+.moldura { display: flex; height: 100vh; }
+.quadro { display: flex; flex-direction: column; min-width: 0; background: var(--fundo); }
+.quadro + .quadro { border-left: 6px ridge var(--relevo); }   /* a divisória «de frame» */
+.rolagem { flex: 1; overflow: auto; scrollbar-color: var(--relevo) var(--superficie); }
+.legenda { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 8px;
+  background: linear-gradient(90deg, var(--p1), var(--p2) 85%); color: var(--p5);
+  font: bold 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; overflow: hidden; }
+.menu { flex: 0 0 210px; }
+.lista { flex: none; width: 480px; min-width: 300px; max-width: 65vw; resize: horizontal; overflow: hidden; }
+.leitura { flex: 1; }
+
+/* ------------------------------------------------------------- quadro 1 */
+.menu .rolagem { padding: 10px 10px 20px; background: var(--superficie); }
+.marca img { display: block; max-width: 150px; height: auto; margin: 2px auto 10px; }
+.busca { display: flex; gap: 4px; }
+.busca input { flex: 1; min-width: 0; }
+input, button { font: 12px var(--verdana); color: var(--texto); background: var(--fundo);
+  border: 2px inset var(--relevo); padding: 2px 5px; }
+button { background: var(--superficie-2); border-style: outset; cursor: pointer; }
+button:active { border-style: inset; }
+.menu h2 { font: bold 11px var(--mono); color: var(--fraco); letter-spacing: .08em; text-transform: uppercase;
+  margin: 16px 0 4px; border-bottom: 1px dotted var(--borda); }
+.menu ul { list-style: none; margin: 0; padding: 0; }
+.menu li a { display: flex; justify-content: space-between; gap: 6px; padding: 1px 4px; text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu li a span { color: var(--fraco); font: 11px var(--mono); }
+.menu a.atual, .anos a.atual { background: var(--p1); color: var(--p5); }
+.menu a.atual::before { content: "► "; }
+.menu li a:hover { background: var(--superficie-2); }
+.anos { display: flex; flex-wrap: wrap; gap: 2px 6px; font: 12px var(--mono); }
+.anos a { padding: 0 3px; }
+.nota-pe { margin-top: 24px; color: var(--fraco); font-size: 10px; text-align: center; }
+
+/* ------------------------------------------------------------- quadro 2 */
+.cabeca, .linha { display: grid; grid-template-columns: 70px 42px 40px 30px minmax(0, 1fr); gap: 6px; padding: 2px 8px; }
+.cabeca { position: sticky; top: 0; z-index: 1; background: var(--superficie-2); border-bottom: 2px outset var(--relevo);
+  font: bold 11px var(--mono); color: var(--fraco); text-transform: uppercase; }
+.cabeca a { color: var(--fraco); text-decoration: none; }
+.cabeca a:hover { color: var(--pico); }
+.num { text-align: right; }
+.linha { color: var(--texto); text-decoration: none; font-size: 12px; border-bottom: 1px solid var(--superficie); }
+.linha:nth-of-type(even) { background: var(--superficie); }
+.linha:visited { color: var(--fraco); }
+.linha:hover { background: var(--superficie-2); color: var(--pico); }
+.linha.atual { background: var(--p1); color: var(--p5); outline: 1px dotted var(--p4); outline-offset: -1px; }
+.linha.atual .fraco, .linha.atual em { color: var(--p5); }
+.abre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.abre em, .item em { font-style: normal; color: var(--p3); }
+.paginas { display: flex; justify-content: center; gap: 14px; padding: 10px; font: 11px var(--mono); color: var(--fraco); }
+
+/* ------------------------------------------------------------- quadro 3: conversa */
+.leitura .legenda { position: sticky; top: 0; z-index: 2; }
+.fechar { margin-left: auto; color: var(--p5) !important; text-decoration: none; font-size: 15px; line-height: 1;
+  border: 1px outset var(--p3); background: var(--p2); padding: 0 5px; }
+.ficha { padding: 8px 14px; background: var(--superficie); border-bottom: 1px solid var(--borda); font-size: 12px; }
+.ficha p { margin: 2px 0; }
+.ficha b { font-family: var(--mono); color: var(--pico); }
+.vizinhas { display: flex; justify-content: space-between; gap: 12px; font: 11px var(--mono); }
+.transcricao { padding: 10px 14px 4px; max-width: 1100px; }
+.rodape-conversa { padding: 10px 14px 30px; max-width: 1100px; }
+.divisa { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; font: 11px var(--mono); color: var(--fraco); }
+.divisa::before, .divisa::after { content: ""; flex: 1; border-top: 1px dashed var(--borda); }
+.divisa.dia { color: var(--p4); }
+.divisa.dia::before, .divisa.dia::after { border-top: 3px double var(--p1); }
+.divisa.dia:first-child { margin-top: 0; }
+.fala { margin: 0 0 10px; }
+.quem { margin: 0; }
+.quem time { font: 11px var(--mono); color: var(--fraco); }
+.quem b { color: var(--p4); font-family: var(--mono); }
+.fala.bot { opacity: .6; }
+.etiqueta { font: 10px var(--mono); border: 1px solid var(--borda); padding: 0 4px; color: var(--fraco); }
+.msg { padding: 1px 0 1px 12px; border-left: 2px solid transparent; scroll-margin-top: 60px; }
+.msg:hover { border-left-color: var(--borda); background: var(--superficie); }
+.msg:target { border-left-color: var(--acento); background: var(--superficie-2); }
+.msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg code { font-family: var(--mono); background: var(--superficie-2); padding: 0 4px; }
+.mencao { color: var(--acento); }
+.emoji { color: var(--fraco); font-family: var(--mono); }
+.gif, .baixar { display: inline-block; border: 2px outset var(--relevo); padding: 1px 8px; font-size: 12px; }
+.anexos { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.anexos img, .anexos video { display: block; width: auto; height: auto; max-width: min(100%, 420px); max-height: 320px;
+  border: 2px solid var(--borda); }
+
+/* ------------------------------------------------------------- quadro 3: capa */
+.capa { min-height: 100%; padding: 16px 22px 30px;
+  background: repeating-linear-gradient(45deg, rgba(19, 70, 17, .16) 0 2px, transparent 2px 14px) var(--fundo); }
+.capa h1 { margin: 6px 0 2px; text-align: center; font: bold 26px var(--mono); color: var(--pico); letter-spacing: .08em;
+  text-shadow: 2px 2px 0 var(--p1); }
+.subtitulo { text-align: center; color: var(--fraco); margin: 0 0 10px; }
+.letreiro { overflow: hidden; white-space: nowrap; border: 2px inset var(--relevo); background: #000;
+  color: var(--p4); font: 12px var(--mono); padding: 3px 0; }
+.letreiro span { display: inline-block; padding-left: 8px; animation: letreiro 90s linear infinite; }
+@keyframes letreiro { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .letreiro span { animation: none; } }
+hr.arco { height: 4px; border: 0; margin: 14px 0;
+  background: linear-gradient(90deg, var(--p1), var(--p2), var(--p3), var(--p4), var(--p5), var(--p4), var(--p3), var(--p2), var(--p1)); }
+.caixas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.caixa { background: var(--superficie); border: 2px outset var(--relevo); padding: 0 12px 10px; }
+.caixa.larga { grid-column: span 2; grid-row: span 3; }
+.caixa h2 { margin: 0 -12px 8px; padding: 2px 8px; background: var(--p1); color: var(--p5);
+  font: bold 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.caixa h3 { margin: 10px 0 2px; font: bold 13px var(--mono); color: var(--p4); border-bottom: 1px dotted var(--borda); }
+.item { margin: 3px 0; overflow-wrap: anywhere; }
+.item a { text-decoration: none; color: var(--texto); }
+.item a:hover { color: var(--pico); text-decoration: underline; }
+.caixa ol { margin: 0; padding-left: 22px; }
+.caixa li { margin: 2px 0; }
+.sorteio img { display: block; width: 100%; max-height: 320px; object-fit: contain; background: #000; border: 2px inset var(--relevo); }
+.contador { display: flex; justify-content: center; gap: 2px; margin: 6px 0 0; }
+.contador span { font: bold 22px var(--mono); color: var(--p4); background: #000; border: 1px inset var(--relevo); padding: 0 4px; }
+.numeros { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.numeros td { padding: 2px 0; border-bottom: 1px dotted var(--borda); }
+.numeros td + td { text-align: right; font-family: var(--mono); color: var(--pico); }
+.botoes { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.b88 { display: inline-flex; width: 88px; height: 31px; border: 1px solid var(--p4); font: 9px/1 var(--mono); overflow: hidden; }
+.b88 b { flex: 1; display: grid; place-items: center; background: var(--p1); color: var(--p5); }
+.b88 i { flex: 1; display: grid; place-items: center; font-style: normal; background: var(--p4); color: var(--fundo); }
+
+/* Telas estreitas: os quadros viram uma coluna só. Não é o alvo, só para não quebrar. */
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  .moldura { flex-direction: column; height: auto; }
+  .menu, .lista { flex: none; width: auto; max-width: none; resize: none; }
+  .lista .rolagem { max-height: 50vh; }
+  .quadro + .quadro { border-left: 0; border-top: 6px ridge var(--relevo); }
+  .caixa.larga { grid-column: auto; }
+}

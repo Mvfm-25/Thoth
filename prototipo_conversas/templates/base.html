@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block titulo %}Conversas{% endblock %} — G.D.M.</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon-verde.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="{{ url_for('catalogo') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="G.D.M."></a>
+  <nav>
+    <a href="{{ url_for('catalogo') }}">Conversas</a>
+    <a href="{{ url_for('catalogo', ordem='longas') }}">Mais longas</a>
+    <span class="etiqueta">protótipo</span>
+  </nav>
+</header>
+<main>{% block conteudo %}{% endblock %}</main>
+<footer class="rodape"><p>Arquivo do servidor G.D.M., coletado pelo Thoth. Só nesta máquina.</p></footer>
+</body>
+</html>

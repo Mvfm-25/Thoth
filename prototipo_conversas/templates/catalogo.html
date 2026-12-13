@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<h1>Conversas</h1>
+<form class="filtros" method="get">
+  <input type="search" name="busca" value="{{ f.busca }}" placeholder="Buscar em tudo que foi dito…" aria-label="Buscar">
+  <select name="canal" aria-label="Canal" onchange="this.form.submit()">
+    <option value="">todos os canais</option>
+    {% for k in canais %}<option value="{{ k.id }}" {{ 'selected' if k.id == f.canal }}>#{{ k.nome }} ({{ k.n|milhar }})</option>{% endfor %}
+  </select>
+  <select name="ano" aria-label="Ano" onchange="this.form.submit()">
+    <option value="">todos os anos</option>
+    {% for a in anos %}<option {{ 'selected' if a.ano == f.ano|string }}>{{ a.ano }}</option>{% endfor %}
+  </select>
+  <select name="pessoa" aria-label="Pessoa" onchange="this.form.submit()">
+    <option value="">todas as pessoas</option>
+    {% for p in pessoas %}<option value="{{ p.id }}" {{ 'selected' if p.id == f.pessoa }}>{{ p.nome }}</option>{% endfor %}
+  </select>
+  <select name="ordem" aria-label="Ordem" onchange="this.form.submit()">
+    {% for chave, o in ordens.items() %}<option value="{{ chave }}" {{ 'selected' if chave == f.ordem }}>{{ o[0] }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="midia" value="1" {{ 'checked' if f.midia }} onchange="this.form.submit()"> com mídia</label>
+  <label title="Blocos em que só uma pessoa falou"><input type="checkbox" name="soltas" value="1" {{ 'checked' if f.soltas }} onchange="this.form.submit()"> incluir soltas</label>
+  <button type="submit">Buscar</button>
+</form>
+
+<div class="barra-resultado">
+  <span>{{ total|milhar }} {{ 'resultado' if f.busca else 'conversa' }}{{ 's' if total != 1 }} · {{ mensagens|milhar }} mensagens</span>
+  {% if f.busca %}<span>a busca inclui mensagens soltas</span>{% endif %}
+</div>
+
+{% for c in conversas %}
+<article class="conversa">
+  <div class="conversa-txt">
+    <p class="meta">#{{ c.canal }} · {{ c.inicio|dia }} · {{ c.inicio|hora }}{% if c.mensagens > 1 %} → {{ c.fim|hora }} · {{ c.duracao }}{% endif %}</p>
+    <h2><a href="{{ url_for('conversa', conversaId=c.id) }}">{% if c.abertura %}{{ c.abertura|discord|striptags|truncate(140) }}{% else %}<span class="fraco">sem texto, só mídia ou links</span>{% endif %}</a></h2>
+    {% for a in c.achados if a.texto.strip()[:300] != c.abertura %}
+    <p class="achado"><a href="{{ url_for('conversa', conversaId=c.id) }}#m{{ a.id }}"><b>{{ a.nome }}</b> {{ a.texto|discord|striptags|truncate(180) }}</a></p>
+    {% endfor %}
+    <p class="conta">
+      <b>{{ c.mensagens|milhar }}</b> {{ 'mensagem' if c.mensagens == 1 else 'mensagens' }}{% if c.midias %} · <b>{{ c.midias }}</b> {{ 'mídia' if c.midias == 1 else 'mídias' }}{% endif %}
+      · {% for p in c.gente[:5] %}{{ p.nome }}{{ ', ' if not loop.last }}{% endfor %}{% if c.gente|length > 5 %} e mais {{ c.gente|length - 5 }}{% endif %}
+    </p>
+  </div>
+  {% if c.tiras %}
+  <div class="tiras">
+    {% for t in c.tiras %}<span class="{{ 'video' if t.tipo.startswith('video') }}"><img loading="lazy" alt="" src="{{ url_for('miniatura', sha=t.sha256) }}" onerror="this.parentNode.remove()"></span>{% endfor %}
+  </div>
+  {% endif %}
+</article>
+{% else %}<p class="vazio">Nada com esses filtros.</p>{% endfor %}
+
+{% if paginas > 1 %}
+<nav class="paginacao">
+  {% if pagina > 1 %}<a href="{{ endereco(pagina=pagina-1) }}">‹ anterior</a>{% endif %}
+  <span>{{ pagina|milhar }} de {{ paginas|milhar }}</span>
+  {% if pagina < paginas %}<a href="{{ endereco(pagina=pagina+1) }}">próxima ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

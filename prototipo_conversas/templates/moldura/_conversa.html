@@ -1,0 +1,58 @@
+{% macro irPara(alvo, rotulo) %}<a href="{{ endereco(c=alvo.id) }}" data-c="{{ alvo.id }}">{{ rotulo }}</a>{% endmacro %}
+<div class="legenda" data-titulo="#{{ c.canal }}, {{ c.inicio|dia }}">
+  #{{ c.canal }} — {{ c.inicio|diaLongo }}
+  <a class="fechar" href="{{ endereco(c=None) }}" data-c="" title="voltar à capa">×</a>
+</div>
+<div class="ficha">
+  <p>
+    {{ c.inicio|hora }}{% if c.mensagens > 1 %} → {{ c.fim|hora }} · {{ duracao }}{% endif %}
+    · <b>{{ c.mensagens|milhar }}</b> {{ 'mensagem' if c.mensagens == 1 else 'mensagens' }}
+    · <b>{{ c.midias }}</b> {{ 'mídia' if c.midias == 1 else 'mídias' }}
+  </p>
+  <p>quem falou:
+    {% for p in gente %}<a href="{{ endereco(pessoa=p.id) }}" title="conversas de {{ p.nome }}">{{ p.nome }}</a> <span class="fraco">({{ p.n }})</span>{{ ', ' if not loop.last }}{% endfor %}
+  </p>
+  <p class="vizinhas">
+    {% if anterior %}{{ irPara(anterior, '« ' ~ anterior.inicio|dia ~ ', ' ~ anterior.mensagens ~ ' msg') }}{% else %}<span></span>{% endif %}
+    <span class="fraco">
+      {% if blocoAntes %}{{ irPara(blocoAntes, '‹ bloco') }}{% endif %}
+      no canal
+      {% if blocoDepois %}{{ irPara(blocoDepois, 'bloco ›') }}{% endif %}
+    </span>
+    {% if proxima %}{{ irPara(proxima, proxima.inicio|dia ~ ', ' ~ proxima.mensagens ~ ' msg »') }}{% else %}<span></span>{% endif %}
+  </p>
+</div>
+
+<section class="transcricao">
+  {% for fl in falas %}
+    {% if fl.dia %}<p class="divisa dia">{{ fl.dia|diaLongo }}</p>
+    {% elif fl.pausa %}<p class="divisa">{{ fl.pausa }} depois</p>{% endif %}
+    <div class="fala{{ ' bot' if fl.bot }}">
+      <p class="quem"><time>[{{ fl.data|hora }}]</time> <b>&lt;{{ fl.nome }}&gt;</b>{% if fl.bot %} <span class="etiqueta">bot</span>{% endif %}</p>
+      {% for m in fl.mensagens %}
+      <div class="msg" id="m{{ m.id }}" title="{{ m.data|dia }} {{ m.data|hora }}">
+        {% if m.texto %}<p>{{ m.texto|discord }}</p>{% endif %}
+        {% if m.anexos %}<div class="anexos">
+        {% for a in m.anexos %}{% set tipo = a.tipo or '' %}
+          {% if not a.sha256 %}<span class="fraco">{{ a.nome }} (não foi baixado)</span>
+          {% elif tipo.startswith('image/') and tipo != 'image/svg+xml' %}
+          <a href="{{ url_for('arquivo', sha=a.sha256) }}" target="_blank"><img loading="lazy" alt="{{ a.nome }}"
+            {% if a.largura and a.altura %}width="{{ a.largura }}" height="{{ a.altura }}"{% endif %}
+            src="{{ url_for('arquivo' if tipo == 'image/gif' else 'miniatura', sha=a.sha256) }}"></a>
+          {% elif tipo.startswith('video/') %}
+          <video controls preload="none" {% if a.largura and a.altura %}width="{{ a.largura }}" height="{{ a.altura }}"{% endif %}
+            poster="{{ url_for('miniatura', sha=a.sha256) }}" src="{{ url_for('arquivo', sha=a.sha256) }}"></video>
+          {% elif tipo.startswith('audio/') %}
+          <audio controls preload="none" src="{{ url_for('arquivo', sha=a.sha256) }}"></audio>
+          {% else %}<a class="baixar" href="{{ url_for('arquivo', sha=a.sha256) }}">{{ a.nome }} · {{ a.tamanho|tamanho }}</a>{% endif %}
+        {% endfor %}</div>{% endif %}
+        {% if not m.texto and not m.anexos %}<p class="fraco">[figurinha, embed ou aviso que o Thoth não guardou]</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</section>
+<p class="vizinhas rodape-conversa">
+  {% if anterior %}{{ irPara(anterior, '« conversa anterior') }}{% else %}<span></span>{% endif %}
+  {% if proxima %}{{ irPara(proxima, 'próxima conversa »') }}{% endif %}
+</p>
